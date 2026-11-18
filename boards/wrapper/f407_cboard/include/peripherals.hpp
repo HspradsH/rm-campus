@@ -15,6 +15,8 @@ namespace bsp::peripherals
     {
         case spi::handle::spi1:
             return &hspi1;
+        case spi::handle::spi2:
+            return &hspi2;
         default:
             return nullptr;
     }
