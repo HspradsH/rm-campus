@@ -21,6 +21,7 @@ int main(void)
     MX_CAN1_Init();
     MX_CAN2_Init();
     MX_SPI1_Init();
+    MX_SPI2_Init();
     MX_TIM1_Init();
     MX_TIM2_Init();
     MX_TIM4_Init();
