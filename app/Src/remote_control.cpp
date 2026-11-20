@@ -3,17 +3,22 @@
 #include "user_config.hpp"
 #include "main.h"
 #include "led.hpp"
+#include "motor_control.hpp"
+#include "bsp_can.hpp"
+#include "chassis.hpp"
 
 static TX_THREAD remote_thread;
 alignas(8) static UCHAR remote_stack[2048];
 static CHAR remote_name[] = "remote";
 static constexpr ULONG remote_gap_ticks = 1;
 static constexpr ULONG remote_period_ticks = 30;
+constexpr float max_linear_speed = 0.3f; // 最大平移速度，m/s
+constexpr float max_yaw_rate = 0.5f;     // 最大旋转角速度，rad/s
 
 void handle_remote(const remotes::ps2::sample& input)
 {
-    led::all_off();
-    if (input.lx >= 0.5f)
+    /* led::all_off();
+    if (input.lx >= 0.5f)r
     {
         led::on(led::color::red);
     }
@@ -24,7 +29,12 @@ void handle_remote(const remotes::ps2::sample& input)
     if (input.lx <= -0.5f || input.rx <= -0.5f)
     {
         led::on(led::color::green);
-    }
+    } */
+    chassis::velocity target;
+    target.vx = input.ly * max_linear_speed;
+    target.vy = -input.lx * max_linear_speed;
+    target.vw = -input.rx * max_yaw_rate;
+    motor_control::update_all(target, HAL_GetTick() * 1000U); // lx + 左 rx + 上
 }
 
 static void remote_delay_gap()
@@ -62,6 +72,7 @@ static void remote_entry(ULONG argument)
         else
         {
             input = {};
+            handle_remote(input);
         }
         tx_thread_sleep(remote_period_ticks);
     }
@@ -73,8 +84,23 @@ UINT remote_start()
         sizeof(remote_stack), 4, 4, TX_NO_TIME_SLICE, TX_AUTO_START);
 }
 
+static void init_can()
+{
+    const bsp::can::config classic{bsp::can::handle::can1};
+    const auto result = bsp::can::init(classic);
+    if (result != pnxtypes::status::ok)
+    {
+        Error_Handler();
+    }
+}
+
 extern "C" void app_start()
 {
+    if (!motor_control::register_all())
+    {
+        Error_Handler();
+    }
+    init_can();
     if (remote_start() != TX_SUCCESS)
     {
         Error_Handler();

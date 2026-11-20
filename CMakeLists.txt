@@ -24,3 +24,17 @@ include(configs/scripts/generate_config.cmake)
 add_subdirectory(devices)
 add_subdirectory(modules)
 target_link_libraries(${PROJECT_NAME} modules)
+
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/remote_control.cpp
+)
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/motor_control.cpp
+)
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/chassis.cpp
+)
+
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/app/Inc
+)
