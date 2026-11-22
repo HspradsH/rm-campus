@@ -41,7 +41,11 @@
         "interface/cmsis-dap.cfg",
         "target/stm32f4x.cfg"
       ],
-      "runToEntryPoint": "main"
+      "runToEntryPoint": "main",
+       "liveWatch": {
+        "enabled": true,
+        "samplesPerSecond": 4
+       }
     },
     {
       "name": "f407_cboard ST-Link",

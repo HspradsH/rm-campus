@@ -35,12 +35,12 @@ inline constexpr auto dr16_uart = bsp::peripherals::uart5;
 inline constexpr auto vt03_uart = bsp::peripherals::uart7;
 inline constexpr bsp::gpio::config ps2_cs{(bsp::peripherals::ps2_cs).instance,
     (bsp::peripherals::ps2_cs).pin, bsp::active_level::low};
-inline constexpr auto ps2_spi = bsp::spi::handle::spi1;
+inline constexpr auto ps2_spi = bsp::spi::handle::spi2;
 #elif defined(STM32F407xx)
 #define USER_AHRS_DEVICE 1
 #define USER_REMOTER_DR16 1
 #define USER_REMOTER_VT03 1
-#define USER_REMOTER_PS2 0
+#define USER_REMOTER_PS2 1
 inline constexpr char ahrs_device[] = "bmi088";
 inline constexpr bool bmi088_heater_enabled = false;
 inline constexpr imu::bmi088_thermal bmi088_thermal{45.0f, 0.059999999999999998f,
@@ -54,13 +54,13 @@ inline constexpr buzzer::config rfid_buzzer{bsp::peripherals::tim4,
 inline constexpr auto referee_uart = bsp::usart::config{};
 inline constexpr bool remoter_dr16_enabled = true;
 inline constexpr bool remoter_vt03_enabled = true;
-inline constexpr bool remoter_ps2_enabled = false;
+inline constexpr bool remoter_ps2_enabled = true;
 inline constexpr auto ui_uart = bsp::usart::config{};
 inline constexpr auto dr16_uart = bsp::peripherals::usart3;
 inline constexpr auto vt03_uart = bsp::peripherals::usart6;
-inline constexpr bsp::gpio::config ps2_cs{(bsp::gpio::config{}).instance,
-    (bsp::gpio::config{}).pin, bsp::active_level::low};
-inline constexpr auto ps2_spi = bsp::spi::handle::none;
+inline constexpr bsp::gpio::config ps2_cs{(bsp::peripherals::ps2_cs).instance,
+    (bsp::peripherals::ps2_cs).pin, bsp::active_level::low};
+inline constexpr auto ps2_spi = bsp::spi::handle::spi2;
 #else
 #error Unsupported board
 #endif
@@ -109,6 +109,9 @@ inline constexpr float static_accel_tolerance = 0.050000000000000003f;
 inline constexpr float static_gyro_tolerance = 0.02f;
 inline constexpr float static_filter_time_constant = 0.050000000000000003f;
 inline constexpr float zero_rate_min_time = 1.0f;
+inline constexpr float zero_rate_exit_gyro_tolerance = 0.050000000000000003f;
+inline constexpr float zero_rate_nis_gate = 11.34f;
+inline constexpr float zero_rate_attitude_ramp_time = 0.5f;
 inline constexpr float initial_tilt_stddev = 0.10000000000000001f;
 inline constexpr float initial_yaw_stddev = 0.001f;
 inline constexpr float initial_bias_stddev = 0.01f;

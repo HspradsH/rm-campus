@@ -34,6 +34,9 @@ target_sources(${PROJECT_NAME} PRIVATE
 target_sources(${PROJECT_NAME} PRIVATE
     app/Src/chassis.cpp
 )
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/vision.cpp
+)
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/app/Inc

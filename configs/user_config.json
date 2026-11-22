@@ -15,7 +15,7 @@
             "dr16_uart": "uart5",
             "vt03_uart": "uart7",
             "ps2_cs": "ps2_cs",
-            "ps2_spi": "spi1",
+            "ps2_spi": "spi2",
             "dmimu_can": "fdcan1",
             "ahrs_device": "bmi088",
             "bmi088_thermal": {
@@ -43,8 +43,8 @@
             "ui_uart": "none",
             "dr16_uart": "usart3",
             "vt03_uart": "usart6",
-            "ps2_cs": "none",
-            "ps2_spi": "none",
+            "ps2_cs": "ps2_cs",
+            "ps2_spi": "spi2",
             "dmimu_can": "can1",
             "ahrs_device": "bmi088",
             "bmi088_thermal": {
@@ -62,7 +62,7 @@
             "referee_uart": "none",
             "remoter_dr16_enabled": true,
             "remoter_vt03_enabled": true,
-            "remoter_ps2_enabled": false,
+            "remoter_ps2_enabled": true,
             "bmi088_heater_enabled": false,
             "rfid_uart": "usart1",
             "buzzer_timer": "tim4",

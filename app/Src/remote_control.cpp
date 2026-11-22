@@ -6,6 +6,8 @@
 #include "motor_control.hpp"
 #include "bsp_can.hpp"
 #include "chassis.hpp"
+#include "bsp_usart.hpp"
+#include "vision.hpp"
 
 static TX_THREAD remote_thread;
 alignas(8) static UCHAR remote_stack[2048];
@@ -96,6 +98,7 @@ static void init_can()
 
 extern "C" void app_start()
 {
+    vision::vision_init();
     if (!motor_control::register_all())
     {
         Error_Handler();

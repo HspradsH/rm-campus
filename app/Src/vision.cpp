@@ -1,0 +1,158 @@
+#include "vision.hpp"
+#include "bsp_usart.hpp"
+#include "crc.hpp"
+#include "main.h"
+
+namespace vision
+{
+static uint32_t cnt = 0;
+static uint32_t correct = 0;
+static uint8_t rx_buffer[64]{};
+static void parse(const uint8_t* data, uint32_t size);
+static void on_rx(bsp::usart::handle uart, uint8_t* data, uint32_t size);
+
+constexpr uint32_t DATA_LENTH = 25;
+uint32_t curlen = 0;
+uint8_t buf[64]{};
+
+struct sample
+{
+    bool valid = false;
+    float x = 0.0f;
+    float z = 0.0f;
+    float ry = 0.0f;
+    float vx = 0.0f;
+    float vz = 0.0f;
+};
+
+static sample latest{};
+static uint32_t last_rx_ms = 0;
+
+void vision_init()
+{
+    if (bsp::usart::init(bsp::peripherals::usart6) != pnxtypes::status::ok)
+    {
+        Error_Handler();
+    }
+    const auto result = bsp::usart::start_rx_to_idle(bsp::peripherals::usart6.instance,
+        vision::rx_buffer, sizeof(vision::rx_buffer), sizeof(vision::rx_buffer),
+        bsp::usart::rx_callback::bind<&vision::on_rx>());
+
+    if (result != pnxtypes::status::ok)
+    {
+        Error_Handler();
+    }
+}
+
+static void clear_buf()
+{
+    for (uint32_t i = 0; i < curlen; i++)
+    {
+        buf[i] = 0;
+    }
+    curlen = 0;
+}
+
+static void restart_buf()
+{
+    for (uint32_t i = 1; i + 1 < curlen; i++)
+    {
+        if (buf[i] == 0xD2U && buf[i + 1] == 0x2DU)
+        {
+            for (uint32_t j = i; j < curlen; j++)
+            {
+                buf[j - i] = buf[j];
+            }
+            curlen -= i;
+            return;
+        }
+    }
+    if (buf[curlen - 1] == 0xD2U)
+    {
+        buf[0] = 0xD2U;
+        curlen = 1;
+    }
+    else
+    {
+        clear_buf();
+    }
+}
+
+static bool decode(const uint8_t* data, uint32_t length)
+{
+    if (!crc::verify_crc16_checksum(data, length))
+    {
+        cnt++;
+        return false;
+    }
+    latest.valid = data[2] != 0;
+    memcpy(&latest.x, data + 3, sizeof(float));
+    memcpy(&latest.z, data + 7, sizeof(float));
+    memcpy(&latest.ry, data + 11, sizeof(float));
+    memcpy(&latest.vx, data + 15, sizeof(float));
+    memcpy(&latest.vz, data + 19, sizeof(float));
+    last_rx_ms = HAL_GetTick();
+    cnt++;
+    correct++;
+    return true;
+}
+
+static void parse(const uint8_t* data, uint32_t size)
+{
+    uint32_t curpos = 0;
+    while (curpos < size)
+    {
+        if (curlen == 0)
+        {
+            if (data[curpos] == 0xD2U)
+            {
+                buf[curlen++] = data[curpos];
+            }
+        }
+        else if (curlen == 1)
+        {
+            if (data[curpos] == 0x2DU)
+            {
+                buf[curlen++] = data[curpos];
+            }
+            else
+            {
+                if (data[curpos] == 0xD2U)
+                {
+                    buf[0] = data[curpos];
+                }
+                else
+                {
+                    clear_buf();
+                }
+            }
+        }
+        else
+        {
+            buf[curlen++] = data[curpos];
+            if (curlen == DATA_LENTH)
+            {
+                // 处理一帧数据
+                if (decode(buf, DATA_LENTH))
+                {
+                    clear_buf();
+                }
+                else
+                {
+                    restart_buf();
+                }
+            }
+        }
+        curpos++;
+    }
+}
+
+static void on_rx(bsp::usart::handle uart, uint8_t* data, uint32_t size)
+{
+    if (uart != bsp::usart::handle::usart6)
+    {
+        return;
+    }
+    parse(data, size);
+}
+}; // namespace vision
