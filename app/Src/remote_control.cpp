@@ -8,36 +8,14 @@
 #include "chassis.hpp"
 #include "bsp_usart.hpp"
 #include "vision.hpp"
+#include "rfid_service.hpp"
+#include "remote_mapping.hpp"
 
 static TX_THREAD remote_thread;
 alignas(8) static UCHAR remote_stack[2048];
 static CHAR remote_name[] = "remote";
 static constexpr ULONG remote_gap_ticks = 1;
 static constexpr ULONG remote_period_ticks = 30;
-constexpr float max_linear_speed = 0.3f; // 最大平移速度，m/s
-constexpr float max_yaw_rate = 0.5f;     // 最大旋转角速度，rad/s
-
-void handle_remote(const remotes::ps2::sample& input)
-{
-    /* led::all_off();
-    if (input.lx >= 0.5f)r
-    {
-        led::on(led::color::red);
-    }
-    if (input.rx >= 0.5f)
-    {
-        led::on(led::color::blue);
-    }
-    if (input.lx <= -0.5f || input.rx <= -0.5f)
-    {
-        led::on(led::color::green);
-    } */
-    chassis::velocity target;
-    target.vx = input.ly * max_linear_speed;
-    target.vy = -input.lx * max_linear_speed;
-    target.vw = -input.rx * max_yaw_rate;
-    motor_control::update_all(target, HAL_GetTick() * 1000U); // lx + 左 rx + 上
-}
 
 static void remote_delay_gap()
 {
@@ -55,27 +33,19 @@ static void remote_entry(ULONG argument)
     remotes::ps2::sample input{};
     remotes::ps2::frame raw{};
 
-    auto result = gamepad.init();
-    if (result != pnxtypes::status::ok)
+    if (gamepad.init() != pnxtypes::status::ok)
     {
         return;
     }
     while (true)
     {
-        result = gamepad.read_sync(raw, remote_delay_gap);
-        if (result == pnxtypes::status::ok)
+        chassis::velocity target = {};
+        if (gamepad.read_sync(raw, remote_delay_gap) == pnxtypes::status::ok &&
+            remotes::ps2::decode(raw, input) == pnxtypes::status::ok)
         {
-            result = remotes::ps2::decode(raw, input);
+            target = remote_mapping::target_speed(input);
         }
-        if (result == pnxtypes::status::ok)
-        {
-            handle_remote(input);
-        }
-        else
-        {
-            input = {};
-            handle_remote(input);
-        }
+        motor_control::update_all(target, HAL_GetTick() * 1000U);
         tx_thread_sleep(remote_period_ticks);
     }
 }
@@ -99,6 +69,10 @@ static void init_can()
 extern "C" void app_start()
 {
     vision::vision_init();
+    if (rfid::init() != pnxtypes::status::ok)
+    {
+        Error_Handler();
+    }
     if (!motor_control::register_all())
     {
         Error_Handler();

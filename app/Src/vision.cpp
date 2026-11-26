@@ -15,18 +15,16 @@ constexpr uint32_t DATA_LENTH = 25;
 uint32_t curlen = 0;
 uint8_t buf[64]{};
 
-struct sample
-{
-    bool valid = false;
-    float x = 0.0f;
-    float z = 0.0f;
-    float ry = 0.0f;
-    float vx = 0.0f;
-    float vz = 0.0f;
-};
-
 static sample latest{};
-static uint32_t last_rx_ms = 0;
+
+sample read_latest()
+{
+    TX_INTERRUPT_SAVE_AREA
+    TX_DISABLE
+    const auto data = latest;
+    TX_RESTORE
+    return data;
+}
 
 void vision_init()
 {
@@ -91,7 +89,7 @@ static bool decode(const uint8_t* data, uint32_t length)
     memcpy(&latest.ry, data + 11, sizeof(float));
     memcpy(&latest.vx, data + 15, sizeof(float));
     memcpy(&latest.vz, data + 19, sizeof(float));
-    last_rx_ms = HAL_GetTick();
+    latest.received_ms = HAL_GetTick();
     cnt++;
     correct++;
     return true;
