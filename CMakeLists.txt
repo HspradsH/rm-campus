@@ -38,6 +38,10 @@ target_sources(${PROJECT_NAME} PRIVATE
     app/Src/vision.cpp
 )
 
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/remote_mapping.cpp
+)
+
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/app/Inc
 )

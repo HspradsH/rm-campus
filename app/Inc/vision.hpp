@@ -1,5 +1,6 @@
 #pragma once
 #include "main.h"
+#include "status.hpp"
 
 namespace vision
 {
@@ -14,6 +15,14 @@ struct sample
     uint32_t received_ms = 0;
 };
 
-void vision_init();
+enum class mode : uint8_t
+{
+    idle = 0x00,        // 暂停上报目标数据
+    box_marker = 0x01,  // 识别框标志
+    exit_marker = 0x02, // 识别退出标志
+};
+
+bool vision_init();
 sample read_latest();
+pnxtypes::status send_mode(mode request_mode);
 }; // namespace vision

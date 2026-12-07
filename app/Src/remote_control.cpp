@@ -56,19 +56,23 @@ UINT remote_start()
         sizeof(remote_stack), 4, 4, TX_NO_TIME_SLICE, TX_AUTO_START);
 }
 
-static void init_can()
+static bool init_can()
 {
     const bsp::can::config classic{bsp::can::handle::can1};
     const auto result = bsp::can::init(classic);
     if (result != pnxtypes::status::ok)
     {
-        Error_Handler();
+        return false;
     }
+    return true;
 }
 
 extern "C" void app_start()
 {
-    vision::vision_init();
+    if (!vision::vision_init())
+    {
+        Error_Handler();
+    }
     if (rfid::init() != pnxtypes::status::ok)
     {
         Error_Handler();
@@ -77,7 +81,10 @@ extern "C" void app_start()
     {
         Error_Handler();
     }
-    init_can();
+    if (!init_can())
+    {
+        Error_Handler();
+    }
     if (remote_start() != TX_SUCCESS)
     {
         Error_Handler();

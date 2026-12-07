@@ -26,11 +26,11 @@ sample read_latest()
     return data;
 }
 
-void vision_init()
+bool vision_init()
 {
     if (bsp::usart::init(bsp::peripherals::usart6) != pnxtypes::status::ok)
     {
-        Error_Handler();
+        return false;
     }
     const auto result = bsp::usart::start_rx_to_idle(bsp::peripherals::usart6.instance,
         vision::rx_buffer, sizeof(vision::rx_buffer), sizeof(vision::rx_buffer),
@@ -38,8 +38,9 @@ void vision_init()
 
     if (result != pnxtypes::status::ok)
     {
-        Error_Handler();
+        return false;
     }
+    return true;
 }
 
 static void clear_buf()
@@ -152,5 +153,16 @@ static void on_rx(bsp::usart::handle uart, uint8_t* data, uint32_t size)
         return;
     }
     parse(data, size);
+}
+
+pnxtypes::status send_mode(mode request_mode)
+{
+    uint8_t command[5] = {
+        0xD2U,
+        0x2DU,
+        static_cast<uint8_t>(request_mode),
+    };
+    crc::append_crc16_checksum(command, 5);
+    return bsp::usart::transmit(bsp::peripherals::usart6.instance, command, sizeof(command), 10U);
 }
 }; // namespace vision
