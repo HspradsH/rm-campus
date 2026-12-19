@@ -37,9 +37,14 @@ target_sources(${PROJECT_NAME} PRIVATE
 target_sources(${PROJECT_NAME} PRIVATE
     app/Src/vision.cpp
 )
-
 target_sources(${PROJECT_NAME} PRIVATE
     app/Src/remote_mapping.cpp
+)
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/auto_exchange.cpp
+)
+target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/self_driving.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

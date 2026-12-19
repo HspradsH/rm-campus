@@ -6,7 +6,7 @@ namespace vision
 {
 struct sample
 {
-    bool valid = false;
+    uint8_t valid = 0x00;
     float x = 0.0f;
     float z = 0.0f;
     float ry = 0.0f;

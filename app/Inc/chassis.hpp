@@ -5,9 +5,9 @@ namespace chassis
 struct wheel_speeds
 {
     float front_left = 0.0f;
-    float front_right = 0.0f;
     float rear_left = 0.0f;
     float rear_right = 0.0f;
+    float front_right = 0.0f;
 };
 
 struct velocity

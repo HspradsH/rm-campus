@@ -2,18 +2,19 @@
 
 namespace chassis
 {
-constexpr float half_wheelbase = 0.15f; // 前后轮中心距的一半，m
-constexpr float half_track = 0.12f;     // 左右轮中心距的一半，m
-constexpr float radius = half_wheelbase + half_track;
-constexpr float wheel_radius = 0.05f; // 轮子半径，m
+constexpr float half_wheelbase = 0.249f * 0.5; // 前后轮中心距的一半，m
+constexpr float half_track = 0.345f * 0.5;     // 左右轮中心距的一半，m
+// 车头朝上俯视，前排滚子是 / \，后排是 \ /。
+constexpr float yaw_lever_arm = half_track - half_wheelbase;
+constexpr float wheel_radius = 0.077f; // 轮子半径，m
 
 wheel_speeds inverse_kinematics(const velocity& target)
 {
     wheel_speeds result;
-    result.front_left = (target.vx - target.vy - target.vw * radius) / wheel_radius;  // 0
-    result.rear_left = (target.vx + target.vy - target.vw * radius) / wheel_radius;   // 1
-    result.rear_right = (target.vx - target.vy + target.vw * radius) / wheel_radius;  // 2
-    result.front_right = (target.vx + target.vy + target.vw * radius) / wheel_radius; // 3
+    result.front_left = (target.vx + target.vy - target.vw * yaw_lever_arm) / wheel_radius;   // 0
+    result.rear_left = (target.vx - target.vy - target.vw * yaw_lever_arm) / wheel_radius;    // 1
+    result.rear_right = -(target.vx + target.vy + target.vw * yaw_lever_arm) / wheel_radius;  // 2
+    result.front_right = -(target.vx - target.vy + target.vw * yaw_lever_arm) / wheel_radius; // 3
     return result;
 }
 } // namespace chassis
