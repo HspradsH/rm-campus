@@ -84,7 +84,7 @@ static bool decode(const uint8_t* data, uint32_t length)
         cnt++;
         return false;
     }
-    latest.valid = data[2] != 0;
+    latest.valid = data[2];
     memcpy(&latest.x, data + 3, sizeof(float));
     memcpy(&latest.z, data + 7, sizeof(float));
     memcpy(&latest.ry, data + 11, sizeof(float));

@@ -41,13 +41,13 @@ bool register_all()
         return false;
     }
     wheel_front_left.speed_pid.max_iout = 600.0f;
-    wheel_front_left.speed_pid.tune(300.0f, 25.0f, 0.0f);
+    wheel_front_left.speed_pid.tune(380.0f, 14.0f, 0.0f);
     wheel_rear_left.speed_pid.max_iout = 600.0f;
-    wheel_rear_left.speed_pid.tune(300.0f, 25.0f, 0.0f);
+    wheel_rear_left.speed_pid.tune(440.0f, 19.0f, 0.0f);
     wheel_rear_right.speed_pid.max_iout = 600.0f;
-    wheel_rear_right.speed_pid.tune(300.0f, 25.0f, 0.0f);
+    wheel_rear_right.speed_pid.tune(380.0f, 10.0f, 0.0f);
     wheel_front_right.speed_pid.max_iout = 600.0f;
-    wheel_front_right.speed_pid.tune(300.0f, 25.0f, 0.0f);
+    wheel_front_right.speed_pid.tune(380.0f, 13.0f, 0.0f);
     return true;
 }
 

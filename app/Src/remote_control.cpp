@@ -14,12 +14,13 @@
 #include "auto_exchange.hpp"
 #include "remoter.hpp"
 #include "self_driving.hpp"
+#include "bmi088.hpp"
 
 static TX_THREAD remote_thread;
 alignas(8) static UCHAR remote_stack[2048];
 static CHAR remote_name[] = "remote";
 static constexpr ULONG remote_gap_ticks = 1;
-static constexpr ULONG remote_period_ticks = 30;
+static constexpr ULONG remote_period_ticks = 10;
 
 static void remote_delay_gap()
 {
@@ -34,6 +35,10 @@ enum class mode
 };
 
 mode current_mode = mode::control;
+
+using auto_exchange::lift_motion;
+
+lift_motion current_motion = lift_motion::hold;
 
 auto_exchange::lift_and_release exchange;
 
@@ -69,25 +74,7 @@ static void handle_input_test(const remotes::ps2::sample& input)
     {
         vision::send_mode(vision::mode::exit_marker);
     } */
-    /* if (input.buttons.l1)
-    {
-        const auto& timer = bsp::peripherals::tim1;
-        using bsp::pwm::channel;
-        if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, 1500U) != pnxtypes::status::ok)
-        {
-            return;
-        }
-    }
-    else if (input.buttons.l2)
-    {
-        const auto& timer = bsp::peripherals::tim1;
-        using bsp::pwm::channel;
-        if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, 2000U) != pnxtypes::status::ok)
-        {
-            return;
-        }
-    }
-    if (input.buttons.r1)
+    /*if (input.buttons.r1)
     {
         const auto& timer = bsp::peripherals::tim1;
         using bsp::pwm::channel;
@@ -105,6 +92,14 @@ static void handle_input_test(const remotes::ps2::sample& input)
             return;
         }
     } */
+    if (input.buttons.l1 && !input.buttons.l2)
+    {
+        current_motion = lift_motion::up;
+    }
+    else if (!input.buttons.l1 && input.buttons.l2)
+    {
+        current_motion = lift_motion::down;
+    }
     if (input.buttons.circle)
     {
         exchange.start(HAL_GetTick());
@@ -178,6 +173,7 @@ static void remote_entry(ULONG argument)
         }*/
         // bsp::pwm::set_pulse_width_us(timer, channel::ch1, 1500U) != pnxtypes::status::ok
         chassis::velocity target = {};
+        current_motion = lift_motion::hold;
         if (receiver.read_valid())
         {
             const auto input = receiver.get_input();
@@ -190,7 +186,7 @@ static void remote_entry(ULONG argument)
             }
         }
 
-        exchange.update(HAL_GetTick());
+        exchange.update(HAL_GetTick(), current_motion);
         motor_control::update_all(target, HAL_GetTick() * 1000U);
         tx_thread_sleep(remote_period_ticks);
     }
@@ -220,6 +216,10 @@ extern "C" void app_start()
         Error_Handler();
     }
     if (!auto_exchange::init())
+    {
+        Error_Handler();
+    }
+    if (imu::start_bmi088() != pnxtypes::status::ok)
     {
         Error_Handler();
     }
