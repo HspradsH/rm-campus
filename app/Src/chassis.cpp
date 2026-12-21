@@ -5,8 +5,9 @@ namespace chassis
 constexpr float half_wheelbase = 0.249f * 0.5; // 前后轮中心距的一半，m
 constexpr float half_track = 0.345f * 0.5;     // 左右轮中心距的一半，m
 // 车头朝上俯视，前排滚子是 / \，后排是 \ /。
-constexpr float yaw_lever_arm = half_track - half_wheelbase;
-constexpr float wheel_radius = 0.077f; // 轮子半径，m
+// constexpr float yaw_lever_arm = half_track - half_wheelbase;
+constexpr float yaw_lever_arm = 0.160f;
+constexpr float wheel_radius = 0.077f * 0.5f; // 轮子半径，m
 
 wheel_speeds inverse_kinematics(const velocity& target)
 {

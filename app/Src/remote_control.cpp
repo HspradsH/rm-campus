@@ -15,6 +15,7 @@
 #include "remoter.hpp"
 #include "self_driving.hpp"
 #include "bmi088.hpp"
+#include "attitude.hpp"
 
 static TX_THREAD remote_thread;
 alignas(8) static UCHAR remote_stack[2048];
@@ -42,7 +43,7 @@ lift_motion current_motion = lift_motion::hold;
 
 auto_exchange::lift_and_release exchange;
 
-// static remotes::ps2::button_state states;
+imu::attitude::state state{};
 
 static void handle_input_test(const remotes::ps2::sample& input)
 {
@@ -142,6 +143,28 @@ public:
     }
 };
 
+control::pid yaw_rate_pid(1.1f, 0.05f, 0.0f, 3.0f, 1.0f);
+
+void update_yaw_rate(chassis::velocity& target)
+{
+    if (target.vx == 0.0f && target.vy == 0.0f && target.vw == 0.0f)
+    {
+        yaw_rate_pid.clear();
+        return;
+    }
+    if (!state.online || state.stage != imu::attitude::phase::running ||
+        HAL_GetTick() - state.received_ms > 50U || !std::isfinite(state.gyro.z))
+    {
+        yaw_rate_pid.clear();
+        return;
+    }
+    yaw_rate_pid.ref = target.vw;
+    yaw_rate_pid.fdb = state.gyro.z;
+    yaw_rate_pid.update();
+    target.vw += yaw_rate_pid.result;
+    target.vw = math::limit_abs(target.vw, 5.0f);
+}
+
 static void remote_entry(ULONG argument)
 {
 
@@ -151,27 +174,13 @@ static void remote_entry(ULONG argument)
     {
         return;
     }
+    auto sub = imu::attitude::output.subscribe();
     while (true)
     {
-        // one_motor_test
-        /*if (receiver.read_valid())
+        if (sub.valid())
         {
-
-            const auto input = receiver.get_input();
-            if (input.buttons.circle)
-            {
-                motor_control::update_one(HAL_GetTick() * 1000U, 1);
-            }
-            else
-            {
-                motor_control::update_one(HAL_GetTick() * 1000U, 0);
-            }
+            sub.read(state);
         }
-        else
-        {
-            motor_control::update_one(HAL_GetTick() * 1000U, 0);
-        }*/
-        // bsp::pwm::set_pulse_width_us(timer, channel::ch1, 1500U) != pnxtypes::status::ok
         chassis::velocity target = {};
         current_motion = lift_motion::hold;
         if (receiver.read_valid())
@@ -185,6 +194,8 @@ static void remote_entry(ULONG argument)
                 target = {};
             }
         }
+
+        update_yaw_rate(target);
 
         exchange.update(HAL_GetTick(), current_motion);
         motor_control::update_all(target, HAL_GetTick() * 1000U);

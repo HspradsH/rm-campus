@@ -6,7 +6,6 @@
 
 namespace motor_control
 {
-// volatile float front_left_ioutput = 0.0f;
 volatile float front_left_ref_rad_s = 0.0f;
 volatile float front_left_fdb_rad_s = 0.0f;
 volatile float rear_left_ref_rad_s = 0.0f;
@@ -40,13 +39,13 @@ bool register_all()
     {
         return false;
     }
-    wheel_front_left.speed_pid.max_iout = 600.0f;
+    wheel_front_left.speed_pid.max_iout = 1000.0f;
     wheel_front_left.speed_pid.tune(380.0f, 14.0f, 0.0f);
-    wheel_rear_left.speed_pid.max_iout = 600.0f;
+    wheel_rear_left.speed_pid.max_iout = 1000.0f;
     wheel_rear_left.speed_pid.tune(440.0f, 19.0f, 0.0f);
-    wheel_rear_right.speed_pid.max_iout = 600.0f;
-    wheel_rear_right.speed_pid.tune(380.0f, 10.0f, 0.0f);
-    wheel_front_right.speed_pid.max_iout = 600.0f;
+    wheel_rear_right.speed_pid.max_iout = 1000.0f;
+    wheel_rear_right.speed_pid.tune(380.0f, 13.0f, 0.0f);
+    wheel_front_right.speed_pid.max_iout = 1000.0f;
     wheel_front_right.speed_pid.tune(380.0f, 13.0f, 0.0f);
     return true;
 }
