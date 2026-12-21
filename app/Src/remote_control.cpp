@@ -38,8 +38,10 @@ enum class mode
 mode current_mode = mode::control;
 
 using auto_exchange::lift_motion;
+using auto_exchange::shovel_motion;
 
 lift_motion current_motion = lift_motion::hold;
+shovel_motion shovel_status = shovel_motion::hold;
 
 auto_exchange::lift_and_release exchange;
 
@@ -75,24 +77,6 @@ static void handle_input_test(const remotes::ps2::sample& input)
     {
         vision::send_mode(vision::mode::exit_marker);
     } */
-    /*if (input.buttons.r1)
-    {
-        const auto& timer = bsp::peripherals::tim1;
-        using bsp::pwm::channel;
-        if (bsp::pwm::set_pulse_width_us(timer, channel::ch2, 1500U) != pnxtypes::status::ok)
-        {
-            return;
-        }
-    }
-    else if (input.buttons.r2)
-    {
-        const auto& timer = bsp::peripherals::tim1;
-        using bsp::pwm::channel;
-        if (bsp::pwm::set_pulse_width_us(timer, channel::ch2, 2000U) != pnxtypes::status::ok)
-        {
-            return;
-        }
-    } */
     if (input.buttons.l1 && !input.buttons.l2)
     {
         current_motion = lift_motion::up;
@@ -100,6 +84,14 @@ static void handle_input_test(const remotes::ps2::sample& input)
     else if (!input.buttons.l1 && input.buttons.l2)
     {
         current_motion = lift_motion::down;
+    }
+    if (input.buttons.r1 && !input.buttons.r2)
+    {
+        shovel_status = shovel_motion::open;
+    }
+    else if (!input.buttons.r1 && input.buttons.r2)
+    {
+        shovel_status = shovel_motion::close;
     }
     if (input.buttons.circle)
     {
@@ -183,6 +175,7 @@ static void remote_entry(ULONG argument)
         }
         chassis::velocity target = {};
         current_motion = lift_motion::hold;
+        shovel_status = shovel_motion::hold;
         if (receiver.read_valid())
         {
             const auto input = receiver.get_input();
@@ -197,7 +190,7 @@ static void remote_entry(ULONG argument)
 
         update_yaw_rate(target);
 
-        exchange.update(HAL_GetTick(), current_motion);
+        exchange.update(HAL_GetTick(), current_motion, shovel_status);
         motor_control::update_all(target, HAL_GetTick() * 1000U);
         tx_thread_sleep(remote_period_ticks);
     }

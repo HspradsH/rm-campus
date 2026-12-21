@@ -20,13 +20,21 @@ enum class lift_motion
     down
 };
 
+enum class shovel_motion
+{
+    hold,
+    open,
+    close,
+};
+
 class lift_and_release
 {
 private:
     stage stage_ = stage::idle;
     uint32_t lst_upd_ms = 0;
     uint32_t stage_start_ms = 0;
-    float cur_pos = 0.0f;
+    float lift_cur_pos = 0.0f;
+    float shovel_cur_pos = 0.0f;
     void start_lift_up(uint32_t ms);
     void start_lift_down(uint32_t ms);
     void start_open_shovel(uint32_t ms);
@@ -37,12 +45,8 @@ private:
     bool set_pos();
 
 public:
-    /*lift_and_release(float pos = 0.0f) : cur_pos(pos)
-    {
-    }*/
-
     void start(uint32_t ms);
-    void update(uint32_t ms, lift_motion motion);
+    void update(uint32_t ms, lift_motion motion, shovel_motion status);
 
     bool busy() const
     {
