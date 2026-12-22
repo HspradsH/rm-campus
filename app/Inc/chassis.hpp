@@ -18,4 +18,5 @@ struct velocity
 };
 
 wheel_speeds inverse_kinematics(const velocity& target);
+velocity forward_kinematics(const wheel_speeds& feedback);
 } // namespace chassis

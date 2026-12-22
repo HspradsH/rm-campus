@@ -166,4 +166,11 @@ void update_all(const chassis::velocity& target, uint32_t now_us)
     front_right_fdb_rad_s = wheel_front_right.fdb.velocity;
     control.transmit(now_us);
 }
+
+chassis::velocity get_velocity()
+{
+    chassis::wheel_speeds feedback = {wheel_front_left.fdb.velocity, wheel_rear_left.fdb.velocity,
+        wheel_rear_right.fdb.velocity, wheel_front_right.fdb.velocity};
+    return chassis::forward_kinematics(feedback);
+}
 }; // namespace motor_control

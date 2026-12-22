@@ -18,4 +18,19 @@ wheel_speeds inverse_kinematics(const velocity& target)
     result.front_right = -(target.vx - target.vy + target.vw * yaw_lever_arm) / wheel_radius; // 3
     return result;
 }
+
+velocity forward_kinematics(const wheel_speeds& feedback)
+{
+    velocity result;
+    result.vx =
+        (feedback.front_left + feedback.rear_left - feedback.rear_right - feedback.front_right) /
+        4 * wheel_radius;
+    result.vy =
+        (feedback.front_left - feedback.rear_left - feedback.rear_right + feedback.front_right) /
+        4 * wheel_radius;
+    result.vw =
+        (-feedback.front_left - feedback.rear_left - feedback.rear_right - feedback.front_right) /
+        4 * wheel_radius / yaw_lever_arm;
+    return result;
+}
 } // namespace chassis
