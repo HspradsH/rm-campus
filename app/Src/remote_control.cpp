@@ -45,6 +45,7 @@ shovel_motion shovel_status = shovel_motion::hold;
 
 auto_exchange::lift_and_release exchange;
 
+static imu::attitude::output imu_output;
 imu::attitude::state state{};
 
 static void handle_input_test(const remotes::ps2::sample& input)
@@ -166,7 +167,7 @@ static void remote_entry(ULONG argument)
     {
         return;
     }
-    auto sub = imu::attitude::output.subscribe();
+    auto sub = imu_output.subscribe();
     while (true)
     {
         if (sub.valid())
@@ -223,7 +224,7 @@ extern "C" void app_start()
     {
         Error_Handler();
     }
-    if (imu::start_bmi088() != pnxtypes::status::ok)
+    if (imu::start_bmi088(imu_output) != pnxtypes::status::ok)
     {
         Error_Handler();
     }
