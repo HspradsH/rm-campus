@@ -2,6 +2,7 @@
 #include "bsp_usart.hpp"
 #include "crc.hpp"
 #include "main.h"
+#include "cmath"
 
 namespace vision
 {
@@ -24,6 +25,13 @@ sample read_latest()
     const auto data = latest;
     TX_RESTORE
     return data;
+}
+
+bool valid(const sample& data, uint32_t ms)
+{
+    return (data.valid & 1) && ms - data.received_ms <= 200 && std::isfinite(data.x) &&
+           std::isfinite(data.z) && std::isfinite(data.ry) && std::isfinite(data.vx) &&
+           std::isfinite(data.vz);
 }
 
 bool vision_init()

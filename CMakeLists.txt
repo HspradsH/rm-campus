@@ -41,6 +41,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     app/Src/remote_mapping.cpp
 )
 target_sources(${PROJECT_NAME} PRIVATE
+    app/Src/servo_pair.cpp
+    app/Src/exchange.cpp
     app/Src/auto_exchange.cpp
 )
 target_sources(${PROJECT_NAME} PRIVATE

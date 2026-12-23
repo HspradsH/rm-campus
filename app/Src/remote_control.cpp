@@ -10,7 +10,7 @@
 #include "vision.hpp"
 #include "rfid_service.hpp"
 #include "remote_mapping.hpp"
-#include "bsp_pwm.hpp"
+#include "exchange.hpp"
 #include "auto_exchange.hpp"
 #include "remoter.hpp"
 #include "self_driving.hpp"
@@ -32,81 +32,116 @@ static void remote_delay_gap()
 enum class mode
 {
     control,
-    self_moving
+    follow,
+    automatic
 };
 
 mode current_mode = mode::control;
 
-using auto_exchange::lift_motion;
-using auto_exchange::shovel_motion;
-
-lift_motion current_motion = lift_motion::hold;
-shovel_motion shovel_status = shovel_motion::hold;
-
-auto_exchange::lift_and_release exchange;
-
 static imu::attitude::output imu_output;
 imu::attitude::state state{};
 
-static void handle_input_test(const remotes::ps2::sample& input)
+static auto_exchange::command control_command(const remotes::ps2::sample& input, bool valid,
+    uint32_t ms)
 {
-    /* if (input.buttons.circle || input.buttons.square || input.buttons.triangle)
+    using remote_mapping::action;
+    static uint32_t last_input_ms = 0;
+    static uint32_t follow_start_ms = 0;
+    static bool last_enabled = true;
+    constexpr uint32_t input_timeout_ms = 200;
+    const bool enabled = remotes::enabled();
+    const bool readable = enabled && valid;
+    remote_mapping::command mapped{};
+    if (readable)
     {
-        states = {};
-        if (input.buttons.circle)
-        {
-            states.circle = 1;
-        }
-        if (input.buttons.square)
-        {
-            states.square = 1;
-        }
-        if (input.buttons.triangle)
-        {
-            states.triangle = 1;
-        }
-    }
-    if (states.circle)
-    {
-        vision::send_mode(vision::mode::idle);
-    }
-    else if (states.square)
-    {
-        vision::send_mode(vision::mode::box_marker);
-    }
-    else if (states.triangle)
-    {
-        vision::send_mode(vision::mode::exit_marker);
-    } */
-    if (input.buttons.l1 && !input.buttons.l2)
-    {
-        current_motion = lift_motion::up;
-    }
-    else if (!input.buttons.l1 && input.buttons.l2)
-    {
-        current_motion = lift_motion::down;
-    }
-    if (input.buttons.r1 && !input.buttons.r2)
-    {
-        shovel_status = shovel_motion::open;
-    }
-    else if (!input.buttons.r1 && input.buttons.r2)
-    {
-        shovel_status = shovel_motion::close;
-    }
-    if (input.buttons.circle)
-    {
-        exchange.start(HAL_GetTick());
-    }
-    static bool triangle_was_pressed = false;
-    const bool triangle_pressed = input.buttons.triangle;
-
-    if (triangle_pressed && !triangle_was_pressed)
-    {
-        current_mode = current_mode == mode::control ? mode::self_moving : mode::control;
+        mapped = remote_mapping::parse(input, current_mode == mode::automatic);
+        last_input_ms = ms;
     }
 
-    triangle_was_pressed = triangle_pressed;
+    auto_exchange::command output{};
+    const bool lost = enabled && !valid && ms - last_input_ms >= input_timeout_ms;
+    const bool cancel = lost || mapped.request == action::cancel;
+    mode next = current_mode;
+    if (last_enabled && !enabled)
+    {
+        next = mode::automatic;
+    }
+    else if (cancel)
+    {
+        next = mode::control;
+    }
+    else if (mapped.request == action::toggle_follow)
+    {
+        next = current_mode == mode::follow ? mode::control : mode::follow;
+    }
+    else if (mapped.request == action::toggle_exchange)
+    {
+        next = current_mode == mode::automatic ? mode::control : mode::automatic;
+    }
+    last_enabled = enabled;
+    output.servo_cmd = mapped.servo_cmd;
+    if (cancel || next != current_mode)
+    {
+        const bool leaving_auto = current_mode == mode::automatic;
+        if (leaving_auto || current_mode == mode::follow)
+        {
+            auto_exchange::cancel(ms);
+            if (next == mode::control)
+            {
+                vision::send_mode(vision::mode::idle);
+            }
+        }
+        current_mode = next;
+        if (next == mode::automatic)
+        {
+            auto_exchange::start_auto_exchange(ms);
+        }
+        else if (next == mode::follow)
+        {
+            self_driving::reset();
+            follow_start_ms = ms;
+            if (vision::send_mode(vision::mode::box_marker) != pnxtypes::status::ok)
+            {
+                current_mode = mode::control;
+            }
+        }
+        if (cancel || leaving_auto || next == mode::automatic)
+        {
+            output.servo_cmd = {servo::motion::cancel, servo::motion::cancel};
+        }
+        return output;
+    }
+
+    if (current_mode == mode::automatic)
+    {
+        output = auto_exchange::update(ms);
+        if (auto_exchange::idle())
+        {
+            current_mode = mode::control;
+            vision::send_mode(vision::mode::idle);
+        }
+    }
+    else if (readable && current_mode == mode::follow)
+    {
+        const auto data = vision::read_latest();
+        if (vision::valid(data, ms) && ms - data.received_ms < ms - follow_start_ms)
+        {
+            output.target = self_driving::target_speed(data);
+        }
+        else
+        {
+            self_driving::reset();
+        }
+    }
+    else if (readable)
+    {
+        output.target = mapped.target;
+    }
+    if (enabled && (!valid || mapped.stop_chassis))
+    {
+        output.target = {};
+    }
+    return output;
 }
 
 class ps2_receiver
@@ -174,25 +209,12 @@ static void remote_entry(ULONG argument)
         {
             sub.read(state);
         }
-        chassis::velocity target = {};
-        current_motion = lift_motion::hold;
-        shovel_status = shovel_motion::hold;
-        if (receiver.read_valid())
-        {
-            const auto input = receiver.get_input();
-            handle_input_test(input);
-            target = current_mode == mode::self_moving ? self_driving::target_speed()
-                                                       : remote_mapping::target_speed(input);
-            if (input.buttons.cross)
-            {
-                target = {};
-            }
-        }
-
-        update_yaw_rate(target);
-
-        exchange.update(HAL_GetTick(), current_motion, shovel_status);
-        motor_control::update_all(target, HAL_GetTick() * 1000U);
+        const bool valid = receiver.read_valid();
+        const uint32_t ms = HAL_GetTick();
+        auto output = control_command(receiver.get_input(), valid, ms);
+        update_yaw_rate(output.target);
+        exchange::update(ms, output.servo_cmd);
+        motor_control::update_all(output.target, ms * 1000U);
         tx_thread_sleep(remote_period_ticks);
     }
 }
@@ -220,7 +242,7 @@ extern "C" void app_start()
     {
         Error_Handler();
     }
-    if (!auto_exchange::init())
+    if (!exchange::init())
     {
         Error_Handler();
     }

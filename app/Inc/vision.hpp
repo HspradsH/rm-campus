@@ -23,6 +23,7 @@ enum class mode : uint8_t
 };
 
 bool vision_init();
+bool valid(const sample& data, uint32_t ms);
 sample read_latest();
 pnxtypes::status send_mode(mode request_mode);
 }; // namespace vision

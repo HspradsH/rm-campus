@@ -1,326 +1,318 @@
 #include "auto_exchange.hpp"
-#include "bsp_pwm.hpp"
+#include "chassis.hpp"
+#include "exchange.hpp"
+#include "vision.hpp"
+#include "self_driving.hpp"
+#include "remoter.hpp"
+#include "led.hpp"
+#include <cmath>
 
 namespace auto_exchange
 {
 
-constexpr uint32_t lift_up_duration_ms = 4000U;
-constexpr uint32_t open_shovel_duration_ms = 2000U;
-constexpr uint32_t close_shovel_duration_ms = 1000U;
-constexpr uint32_t lift_down_duration_ms = 4000U;
+// 前进
+constexpr float forward_speed = 0.2f;
+constexpr uint32_t forward_ms = 1000; // 200mm
 
-constexpr uint32_t start_pos_left = 1285U;
-constexpr uint32_t end_pos_left = 1885U;
-constexpr uint32_t start_pos_right = 1610U;
-constexpr uint32_t end_pos_right = 1010U;
+// 搜索
+constexpr float search_speed = 0.15f;
+constexpr uint32_t search_ms = 6000; // 900mm
 
-constexpr uint32_t lift_displacement = end_pos_left - start_pos_left;
-constexpr uint32_t low_pos_left = 1000U;
-constexpr uint32_t low_pos_right = start_pos_right + start_pos_left - low_pos_left;
-constexpr float min_dif = static_cast<float>(low_pos_left) - static_cast<float>(start_pos_left);
-constexpr float max_dif = static_cast<float>(end_pos_left) - static_cast<float>(start_pos_left);
-constexpr uint32_t speed_us_per_s = 100U;
+// 视觉对准
+constexpr float x_tolerance = 15.0f;   // mm
+constexpr float z_tolerance = 15.0f;   // mm
+constexpr float yaw_tolerance = 0.05f; // rad
 
-constexpr uint32_t shovel_closed_pos_left = 2000U;
-constexpr uint32_t shovel_open_pos_left = 1000U;
-constexpr uint32_t shovel_closed_pos_right = 2000U;
-constexpr uint32_t shovel_open_pos_right = 1000U;
-constexpr float shovel_min_dif = 0.0f;
-constexpr float shovel_max_dif =
-    static_cast<float>(shovel_closed_pos_right) - static_cast<float>(shovel_open_pos_right);
+constexpr uint32_t stable_ms = 500;
+constexpr uint32_t lost_timeout_ms = 300;
+constexpr uint32_t release_ms = 2000; // 铲子完全打开后等待落料
 
-// 1000 ~ 2000
-// 我们约定左边的是 ch1，右边的是 ch2
-bool init()
+// 退出
+constexpr float exit_search_speed = 0.15f;
+constexpr uint32_t exit_timeout_ms = 12000; // 搜索和对准共用，丢失重搜不延长
+
+constexpr float backward_speed = 0.2f;
+constexpr uint32_t backward_timeout_ms = 2000; // 400mm
+
+constexpr uint32_t exchange_timeout_ms = 60000;
+
+stage stage_ = stage::idle;
+int8_t search_direction = -1;
+uint32_t start_ms = 0U, stage_start_ms = 0U;
+uint32_t last_valid_ms = 0U, aligned_ms = 0U;
+uint32_t exit_start_ms = 0U;
+bool timing_alignment = false;
+bool remote_locked = false;
+
+void enter_stage(stage next, uint32_t ms)
 {
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    using pnxtypes::status;
-
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, start_pos_left) != status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, start_pos_right) != status::ok)
+    if (next == stage::fault && stage_ != stage::fault)
     {
-        return false;
+        led::on(led::color::red);
     }
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch3, shovel_closed_pos_left) != status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch4, shovel_closed_pos_right) != status::ok)
+    else if (stage_ == stage::fault && next != stage::fault)
     {
-        return false;
+        led::all_off();
     }
 
-    auto* htim = bsp::peripherals::tim_handle(timer.instance);
-    if (HAL_TIM_GenerateEvent(htim, TIM_EVENTSOURCE_UPDATE) != HAL_OK)
-    {
-        return false;
-    }
-
-    if (bsp::pwm::start(bsp::pwm::handle::tim1, bsp::pwm::channel::ch1) != pnxtypes::status::ok ||
-        bsp::pwm::start(bsp::pwm::handle::tim1, bsp::pwm::channel::ch2) != pnxtypes::status::ok ||
-        bsp::pwm::start(bsp::pwm::handle::tim1, bsp::pwm::channel::ch3) != pnxtypes::status::ok ||
-        bsp::pwm::start(bsp::pwm::handle::tim1, bsp::pwm::channel::ch4) != pnxtypes::status::ok)
-    {
-        return false;
-    }
-    return true;
+    stage_start_ms = ms;
+    stage_ = next;
+    timing_alignment = false;
 }
 
-void lift_and_release::start(uint32_t ms)
+void start_auto_exchange(uint32_t ms)
 {
-    if (busy())
+    start_ms = ms;
+    remote_locked = !remotes::enabled();
+    self_driving::reset();
+    if (vision::send_mode(vision::mode::box_marker) != pnxtypes::status::ok)
     {
+        enter_stage(stage::fault, ms);
         return;
     }
-    start_lift_up(ms);
+    enter_stage(stage::prepare, ms);
 }
 
-bool lift_and_release::set_pos()
+void cancel(uint32_t ms)
 {
-    const auto offset = static_cast<int32_t>(lift_cur_pos);
-    uint32_t lft = static_cast<uint32_t>(static_cast<int32_t>(start_pos_left) + offset);
-    uint32_t rht = static_cast<uint32_t>(static_cast<int32_t>(start_pos_right) - offset);
-    if (lft < low_pos_left)
-    {
-        lft = low_pos_left;
-    }
-    if (lft > end_pos_left)
-    {
-        lft = end_pos_left;
-    }
-    if (rht > low_pos_right)
-    {
-        rht = low_pos_right;
-    }
-    if (rht < end_pos_right)
-    {
-        rht = end_pos_right;
-    }
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, lft) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, rht) != pnxtypes::status::ok)
-    {
-
-        stage_ = stage::fault;
-        return false;
-    }
-
-    const auto shovel_offset = static_cast<int32_t>(shovel_cur_pos);
-    lft = static_cast<uint32_t>(static_cast<int32_t>(shovel_closed_pos_left) - shovel_offset);
-    rht = static_cast<uint32_t>(static_cast<int32_t>(shovel_closed_pos_right) - shovel_offset);
-    if (lft > shovel_closed_pos_left)
-    {
-        lft = shovel_closed_pos_left;
-    }
-    if (lft < shovel_open_pos_left)
-    {
-        lft = shovel_open_pos_left;
-    }
-    if (rht > shovel_closed_pos_right)
-    {
-        rht = shovel_closed_pos_right;
-    }
-    if (rht < shovel_open_pos_right)
-    {
-        rht = shovel_open_pos_right;
-    }
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch3, lft) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch4, rht) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return false;
-    }
-    return true;
+    remote_locked = false;
+    self_driving::reset();
+    enter_stage(stage::idle, ms);
 }
 
-void lift_and_release::update(uint32_t ms, lift_motion motion, shovel_motion status)
+bool idle()
 {
-    uint32_t dt_ms = ms - lst_upd_ms;
-    lst_upd_ms = ms;
-    if (failed())
+    return stage_ == stage::idle;
+}
+
+static bool aligned_stable(const vision::sample& data, bool exiting)
+{
+    const bool aligned = std::fabs(data.x) < x_tolerance && std::fabs(data.ry) < yaw_tolerance &&
+                         (exiting || std::fabs(data.z - self_driving::desired_z_mm) < z_tolerance);
+    if (!aligned)
     {
-        return;
+        timing_alignment = false;
+        return false;
     }
+    if (!timing_alignment)
+    {
+        aligned_ms = data.received_ms;
+        timing_alignment = true;
+    }
+    return data.received_ms - aligned_ms >= stable_ms;
+}
+
+command update(uint32_t ms)
+{
+    command output{};
     if (stage_ == stage::idle)
     {
-        if (motion != lift_motion::hold)
-        {
-            float step_us = speed_us_per_s * dt_ms / 1000.0f;
-            motion == lift_motion::up ? lift_cur_pos += step_us : lift_cur_pos -= step_us;
-            if (lift_cur_pos < min_dif)
-            {
-                lift_cur_pos = min_dif;
-            }
-            if (lift_cur_pos > max_dif)
-            {
-                lift_cur_pos = max_dif;
-            }
-        }
-        if (status != shovel_motion::hold)
-        {
-            float step_us = speed_us_per_s * dt_ms / 1000.0f;
-            status == shovel_motion::open ? shovel_cur_pos += step_us : shovel_cur_pos -= step_us;
-            if (shovel_cur_pos < shovel_min_dif)
-            {
-                shovel_cur_pos = shovel_min_dif;
-            }
-            if (shovel_cur_pos > shovel_max_dif)
-            {
-                shovel_cur_pos = shovel_max_dif;
-            }
-        }
-        set_pos();
-        return;
+        return output;
     }
-    if (stage_ == stage::lift_up)
+    // 只响应遥控由禁用到恢复的变化，允许遥控未锁定时单独调试状态机。
+    if (!remotes::enabled())
     {
-        if (ms - stage_start_ms >= lift_up_duration_ms)
+        remote_locked = true;
+    }
+    else if (remote_locked)
+    {
+        cancel(ms);
+        // 恢复遥控时保持当前指令位置，降臂由操作手控制。
+        output.servo_cmd = {servo::motion::cancel, servo::motion::cancel};
+        return output;
+    }
+
+    if (stage_ == stage::fault)
+    {
+        return output;
+    }
+    const bool exiting = stage_ == stage::search_exit || stage_ == stage::align_exit;
+    if (exchange::failed() || ms - start_ms >= exchange_timeout_ms ||
+        (exiting && ms - exit_start_ms >= exit_timeout_ms))
+    {
+        self_driving::reset();
+        enter_stage(stage::fault, ms);
+        output.servo_cmd = {servo::motion::cancel, servo::motion::cancel};
+        return output;
+    }
+
+    const auto data = vision::read_latest();
+    // 退出时只接收切换识别模式后到达的新帧，不能复用兑换框缓存。
+    const bool valid =
+        vision::valid(data, ms) && (!exiting || ms - data.received_ms < ms - exit_start_ms);
+    switch (stage_)
+    {
+
+        case stage::idle:
+            break;
+        case stage::prepare:
+            output.servo_cmd.shovel = servo::motion::start_down;
+            enter_stage(stage::closing_initial, ms);
+            break;
+        case stage::closing_initial:
+            if (!exchange::shovel_busy())
+            {
+                output.servo_cmd.lift = servo::motion::start_up;
+                enter_stage(stage::lift, ms);
+            }
+            break;
+        case stage::lift:
         {
-            start_open_shovel(ms);
+            if (!exchange::lift_busy())
+            {
+                enter_stage(stage::forward, ms);
+                output.target = {forward_speed, 0.0f, 0.0f};
+            }
+            break;
+        }
+        case stage::forward:
+        {
+            if (ms - stage_start_ms >= forward_ms)
+            {
+                enter_stage(stage::search, ms);
+                search_direction = -1;
+                output.target = {0.0, search_direction * search_speed, 0.0f};
+            }
+            else
+            {
+                output.target = {forward_speed, 0.0f, 0.0f};
+            }
+            break;
+        }
+        case stage::search:
+        {
+            if (!valid)
+            {
+                if (ms - stage_start_ms >= search_ms)
+                {
+                    enter_stage(stage::search, ms);
+                    search_direction *= -1;
+                }
+                output.target.vy = search_direction * search_speed;
+                break;
+            }
+            enter_stage(stage::align, ms);
+            // 首次发现目标的这一帧也参与计时和控制。
+            [[fallthrough]];
+        }
+        case stage::align:
+        {
+            if (!valid)
+            {
+                timing_alignment = false;
+                if (ms - last_valid_ms >= lost_timeout_ms)
+                {
+                    self_driving::reset();
+                    enter_stage(stage::search, ms);
+                    output.target.vy = search_direction * search_speed;
+                }
+                break;
+            }
+
+            if (data.x > 10.0f)
+            {
+                search_direction = -1; // 目标在右侧
+            }
+            else if (data.x < -10.0f)
+            {
+                search_direction = 1; // 目标在左侧
+            }
+
+            if (aligned_stable(data, false))
+            {
+                enter_stage(stage::open, ms);
+                output.servo_cmd.shovel = servo::motion::start_up;
+            }
+            break;
+        }
+        case stage::open:
+        {
+            if (!exchange::shovel_busy())
+            {
+                enter_stage(stage::release, ms);
+            }
+            break;
+        }
+        case stage::release:
+        {
+            if (ms - stage_start_ms >= release_ms)
+            {
+                enter_stage(stage::close, ms);
+                output.servo_cmd.shovel = servo::motion::start_down;
+            }
+            break;
+        }
+        case stage::close:
+        {
+            if (!exchange::shovel_busy())
+            {
+                self_driving::reset();
+                const auto status = vision::send_mode(vision::mode::exit_marker);
+                exit_start_ms = ms;
+                enter_stage(status == pnxtypes::status::ok ? stage::search_exit : stage::fault, ms);
+            }
+            break;
+        }
+        case stage::search_exit:
+        {
+            if (!valid)
+            {
+                output.target.vy = -exit_search_speed;
+                break;
+            }
+            enter_stage(stage::align_exit, ms);
+            [[fallthrough]];
+        }
+        case stage::align_exit:
+        {
+            if (!valid)
+            {
+                timing_alignment = false;
+                if (ms - last_valid_ms >= lost_timeout_ms)
+                {
+                    self_driving::reset();
+                    enter_stage(stage::search_exit, ms);
+                    output.target.vy = -exit_search_speed;
+                }
+                break;
+            }
+            if (aligned_stable(data, true))
+            {
+                self_driving::reset();
+                enter_stage(stage::backward, ms);
+                output.target.vx = -backward_speed;
+            }
+            break;
+        }
+        case stage::backward:
+        {
+            if (ms - stage_start_ms >= backward_timeout_ms)
+            {
+                enter_stage(stage::fault, ms);
+                break;
+            }
+            output.target.vx = -backward_speed;
+            break;
+        }
+        case stage::fault:
+            break;
+    }
+
+    // 按切换后的阶段输出速度，开铲当帧继续跟随，关铲完成当帧停止跟随。
+    if (stage_ == stage::align || stage_ == stage::open || stage_ == stage::release ||
+        stage_ == stage::close || stage_ == stage::align_exit)
+    {
+        if (valid)
+        {
+            last_valid_ms = data.received_ms;
+            output.target = stage_ == stage::align_exit ? self_driving::exit_speed(data)
+                                                        : self_driving::target_speed(data);
         }
         else
         {
-            lift_up(ms);
+            self_driving::reset();
         }
     }
-    else if (stage_ == stage::open_shovel)
-    {
-        if (ms - stage_start_ms >= open_shovel_duration_ms)
-        {
-            start_close_shovel(ms);
-        }
-    }
-    else if (stage_ == stage::close_shovel)
-    {
-        if (ms - stage_start_ms >= close_shovel_duration_ms)
-        {
-
-            start_lift_down(ms);
-        }
-    }
-    else if (stage_ == stage::lift_down)
-    {
-        if (ms - stage_start_ms >= lift_down_duration_ms)
-        {
-            end_lift();
-        }
-        else
-        {
-            lift_down(ms);
-        }
-    }
+    return output;
 }
-
-void lift_and_release::end_lift()
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, start_pos_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, start_pos_right) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-    stage_ = stage::idle;
-    stage_start_ms = 0;
-}
-
-void lift_and_release::lift_up(uint32_t ms) // 1000 ~ 2000 2000 ms
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    uint32_t d = lift_displacement * (ms - stage_start_ms) / lift_up_duration_ms;
-    uint32_t pulse_left = start_pos_left + d, pulse_right = start_pos_right - d;
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, pulse_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, pulse_right) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-}
-
-void lift_and_release::lift_down(uint32_t ms)
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    uint32_t d = lift_displacement * (ms - stage_start_ms) / lift_down_duration_ms;
-    uint32_t pulse_left = end_pos_left - d, pulse_right = end_pos_right + d;
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, pulse_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, pulse_right) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-}
-
-void lift_and_release::start_lift_up(uint32_t ms) // 1000 ~ 2000
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, start_pos_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, start_pos_right) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-
-    stage_ = stage::lift_up;
-    stage_start_ms = ms;
-    lift_cur_pos = 0.0f;
-}
-
-void lift_and_release::start_lift_down(uint32_t ms)
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, end_pos_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, end_pos_right) != pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-
-    stage_ = stage::lift_down;
-    stage_start_ms = ms;
-}
-
-void lift_and_release::start_open_shovel(uint32_t ms)
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch1, end_pos_left) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch2, end_pos_right) != pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch3, shovel_open_pos_left) !=
-            pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch4, shovel_open_pos_right) !=
-            pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-
-    stage_ = stage::open_shovel;
-    stage_start_ms = ms;
-}
-
-void lift_and_release::start_close_shovel(uint32_t ms)
-{
-    const auto& timer = bsp::peripherals::tim1;
-    using bsp::pwm::channel;
-
-    if (bsp::pwm::set_pulse_width_us(timer, channel::ch3, shovel_closed_pos_left) !=
-            pnxtypes::status::ok ||
-        bsp::pwm::set_pulse_width_us(timer, channel::ch4, shovel_closed_pos_right) !=
-            pnxtypes::status::ok)
-    {
-        stage_ = stage::fault;
-        return;
-    }
-
-    stage_ = stage::close_shovel;
-    stage_start_ms = ms;
-    shovel_cur_pos = 0.0f;
-}
-
-} // namespace auto_exchange
+}; // namespace auto_exchange
