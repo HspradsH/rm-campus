@@ -143,19 +143,14 @@ void update_all(const chassis::velocity& target, uint32_t now_us)
     control.set_period(dt);
     control.update();
 
-    if (target.vw == 0.0f && target.vx == 0.0f && target.vy == 0.0f)
+    /* if (target.vw == 0.0f && target.vx == 0.0f && target.vy == 0.0f)
     {
         clear_all();
-    }
+    } */
     if (!all_online())
     {
         clear_all();
     }
-    /* if (!one_online(&wheel_front_left) || !one_online(&wheel_rear_left))
-    {
-        clear_all();
-    } */
-    // front_left_ioutput = wheel_front_left.speed_pid.i_out;
     front_left_ref_rad_s = wheel_front_left.speed_pid.ref;
     front_left_fdb_rad_s = wheel_front_left.fdb.velocity;
     rear_left_ref_rad_s = wheel_rear_left.speed_pid.ref;

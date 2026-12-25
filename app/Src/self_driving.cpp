@@ -9,7 +9,7 @@ namespace self_driving
 constexpr float desired_z_m = desired_z_mm / 1000.0f;
 constexpr float desired_x_m = 0.0f;
 constexpr float desired_w_rad = 0.0f;
-constexpr float kx = 0.8f, ky = 12.0f, kw = 2.0f, kff = 0.2f;
+constexpr float kx = 0.8f, ky = 10.0f, kw = 2.0f, kff = 0.0f;
 constexpr float max_outx = 0.4f, max_outy = 1.0f, max_outw = 1.0f;
 
 control::pid make_pid(float kp, float ki, float kd, float ref, float max_out)
@@ -21,7 +21,7 @@ control::pid make_pid(float kp, float ki, float kd, float ref, float max_out)
 
 control::pid vx = make_pid(kx, 0.0f, 0.0f, desired_z_m, max_outx);
 control::pid vy = make_pid(ky, 0.0f, 0.0f, 0.0f, max_outy);
-control::pid vw = make_pid(kw, 0.0f, 0.0f, 0.0f, max_outw);
+control::pid vw = make_pid(0.0f, 0.0f, 0.0f, 0.0f, max_outw);
 
 chassis::velocity output{};
 
@@ -52,7 +52,7 @@ chassis::velocity target_speed(const vision::sample& data)
     result.vx += data.vz / 1000;
     result.vy -= data.vx / 1000;
     bracket = result;
-    target = {-vx.result, math::limit_abs(kff * result.vy + vy.result, max_outy),
+    target = {-vx.result, math::limit_abs(-0.4 + vy.result, max_outy),
         vw.result}; // v框 = v车 + v相对
     output = target;
     return target;

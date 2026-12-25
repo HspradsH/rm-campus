@@ -41,6 +41,9 @@ mode current_mode = mode::control;
 static imu::attitude::output imu_output;
 imu::attitude::state state{};
 
+bool yaw_initialized = false;
+control::pid total_yaw_pid(5.0f, 0.0f, 0.0f, 1.5f, 0.0f);
+
 static auto_exchange::command control_command(const remotes::ps2::sample& input, bool valid,
     uint32_t ms)
 {
@@ -83,7 +86,8 @@ static auto_exchange::command control_command(const remotes::ps2::sample& input,
     if (cancel || next != current_mode)
     {
         const bool leaving_auto = current_mode == mode::automatic;
-        if (leaving_auto || current_mode == mode::follow)
+        const bool leaving_follow = current_mode == mode::follow;
+        if (leaving_auto || leaving_follow)
         {
             auto_exchange::cancel(ms);
             if (next == mode::control)
@@ -92,6 +96,7 @@ static auto_exchange::command control_command(const remotes::ps2::sample& input,
             }
         }
         current_mode = next;
+        yaw_initialized = false;
         if (next == mode::automatic)
         {
             auto_exchange::start_auto_exchange(ms);
@@ -136,6 +141,7 @@ static auto_exchange::command control_command(const remotes::ps2::sample& input,
         {
             self_driving::reset();
         }
+        // output.target = mapped.target;
     }
     else if (readable)
     {
@@ -175,9 +181,39 @@ public:
     }
 };
 
-control::pid yaw_rate_pid(1.1f, 0.05f, 0.0f, 3.0f, 1.0f);
+control::pid yaw_rate_pid(2.0f, 0.05f, 0.0f, 3.0f, 1.0f);
 
-void update_yaw_rate(chassis::velocity& target)
+void update_total_yaw(chassis::velocity& target, uint32_t ms)
+{
+    if (current_mode == mode::control)
+    {
+        yaw_initialized = false;
+        total_yaw_pid.clear();
+        return;
+    }
+    if (!state.online || state.stage != imu::attitude::phase::running ||
+        ms - state.received_ms > 50U || !std::isfinite(state.total_yaw))
+    {
+        yaw_initialized = false;
+        total_yaw_pid.clear();
+        return;
+    }
+    if (!yaw_initialized)
+    {
+        yaw_initialized = true;
+        total_yaw_pid.reset_state(state.total_yaw, state.total_yaw);
+    }
+    if (target.vx == 0.0f && target.vy == 0.0f && target.vw == 0.0f)
+    {
+        return;
+    }
+    total_yaw_pid.fdb = state.total_yaw;
+    total_yaw_pid.update();
+    target.vw += total_yaw_pid.result;
+    target.vw = math::limit_abs(target.vw, 5.0f);
+}
+
+void update_yaw_rate(chassis::velocity& target, uint32_t ms)
 {
     if (target.vx == 0.0f && target.vy == 0.0f && target.vw == 0.0f)
     {
@@ -185,7 +221,7 @@ void update_yaw_rate(chassis::velocity& target)
         return;
     }
     if (!state.online || state.stage != imu::attitude::phase::running ||
-        HAL_GetTick() - state.received_ms > 50U || !std::isfinite(state.gyro.z))
+        ms - state.received_ms > 50U || !std::isfinite(state.gyro.z))
     {
         yaw_rate_pid.clear();
         return;
@@ -216,7 +252,8 @@ static void remote_entry(ULONG argument)
         const bool valid = receiver.read_valid();
         const uint32_t ms = HAL_GetTick();
         auto output = control_command(receiver.get_input(), valid, ms);
-        update_yaw_rate(output.target);
+        update_total_yaw(output.target, ms);
+        update_yaw_rate(output.target, ms);
         exchange::update(ms, output.servo_cmd);
         motor_control::update_all(output.target, ms * 1000U);
         tx_thread_sleep(remote_period_ticks);

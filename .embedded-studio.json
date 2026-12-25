@@ -1,0 +1,226 @@
+{
+  "connection": {
+    "chip": "STM32F407IG",
+    "elf": "build/f407_cboard/embedded_framework.elf",
+    "mode": "attach",
+    "flash": true,
+    "speedKHz": 4000,
+    "protocol": "swd",
+    "probe": "auto"
+  },
+  "plots": {
+    "plot-my1jmmm2": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy1jmmm31"
+      },
+      "panes": {
+        "pmy1jmmm31": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "self_driving::SPEED",
+              "label": "self_driving::SPEED",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "self_driving::actual.vy",
+              "label": "self_driving::actual.vy",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-my1mw98n": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy1mw98n2"
+      },
+      "panes": {
+        "pmy1mw98n2": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "state.total_yaw",
+              "label": "state.total_yaw",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "state.gyro.z",
+              "label": "state.gyro.z",
+              "color": "var(--plot-2)",
+              "hidden": false
+            },
+            {
+              "key": "total_yaw_pid.result",
+              "label": "total_yaw_pid.result",
+              "color": "var(--plot-3)",
+              "hidden": false
+            },
+            {
+              "key": "yaw_rate_pid.result",
+              "label": "yaw_rate_pid.result",
+              "color": "var(--plot-4)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-my2dosiu": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy2dosiu2"
+      },
+      "panes": {
+        "pmy2dosiu2": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "self_driving::vy.fdb",
+              "label": "self_driving::vy.fdb",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "self_driving::vy.ref",
+              "label": "self_driving::vy.ref",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-my2dpd1e": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy2dpd1e3"
+      },
+      "panes": {
+        "pmy2dpd1e3": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "self_driving::actual.vy",
+              "label": "self_driving::actual.vy",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "self_driving::bracket.vy",
+              "label": "self_driving::bracket.vy",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-my2dr4ev": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy2dr4ev4"
+      },
+      "panes": {
+        "pmy2dr4ev4": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "vision::latest.valid",
+              "label": "vision::latest.valid",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "vision::latest.x",
+              "label": "vision::latest.x",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-my341jcg": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmy341jch0"
+      },
+      "panes": {
+        "pmy341jch0": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "vision::latest.z",
+              "label": "vision::latest.z",
+              "color": "var(--plot-1)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "watch": {
+    "groups": [
+      {
+        "id": "gmxmk4hgg1",
+        "name": "监视",
+        "enabled": true,
+        "collapsed": false,
+        "items": [
+          {
+            "key": "motor_control::front_left_fdb_rad_s",
+            "enabled": true
+          },
+          {
+            "key": "self_driving::vy.fdb",
+            "enabled": true
+          },
+          {
+            "key": "vision::latest.x",
+            "enabled": true
+          },
+          {
+            "key": "vision::latest.valid",
+            "enabled": true
+          },
+          {
+            "key": "vision::latest.vz",
+            "enabled": true
+          },
+          {
+            "key": "vision::latest.ry",
+            "enabled": true
+          },
+          {
+            "key": "vision::latest.z",
+            "enabled": true
+          },
+          {
+            "key": "self_driving::actual.vy",
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "active": "gmxmk4hgg1"
+  }
+}
