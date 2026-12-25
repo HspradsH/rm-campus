@@ -3,15 +3,14 @@
 #include "vision.hpp"
 #include "pid.hpp"
 #include "cmath"
-#include "motor_control.hpp"
 
 namespace self_driving
 {
 constexpr float desired_z_m = desired_z_mm / 1000.0f;
 constexpr float desired_x_m = 0.0f;
 constexpr float desired_w_rad = 0.0f;
-constexpr float kx = 0.5f, ky = 3.0f, kw = 2.0f, kff = 0.8f;
-constexpr float max_outx = 0.3f, max_outy = 1.0f, max_outw = 1.0f;
+constexpr float kx = 0.8f, ky = 12.0f, kw = 2.0f, kff = 0.2f;
+constexpr float max_outx = 0.4f, max_outy = 1.0f, max_outw = 1.0f;
 
 control::pid make_pid(float kp, float ki, float kd, float ref, float max_out)
 {
@@ -49,8 +48,7 @@ chassis::velocity target_speed(const vision::sample& data)
     update_pid(vy, data.x / 1000);
     update_pid(vw, data.ry);
     SPEED = data.vx / 1000;
-    chassis::velocity result = motor_control::get_velocity();
-    actual = result;
+    chassis::velocity result = actual;
     result.vx += data.vz / 1000;
     result.vy -= data.vx / 1000;
     bracket = result;

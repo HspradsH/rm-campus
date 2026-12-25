@@ -4,7 +4,8 @@
 
 namespace self_driving
 {
-inline constexpr float desired_z_mm = 130.0f;
+inline constexpr float desired_z_mm = 155.0f;
+extern chassis::velocity actual;
 
 void reset();
 chassis::velocity target_speed(const vision::sample& data);

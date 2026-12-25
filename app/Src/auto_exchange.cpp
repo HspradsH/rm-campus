@@ -15,17 +15,21 @@ constexpr float forward_speed = 0.2f;
 constexpr uint32_t forward_ms = 1000; // 200mm
 
 // 搜索
-constexpr float search_speed = 0.15f;
-constexpr uint32_t search_ms = 6000; // 900mm
+constexpr float search_speed = 0.2f;
+constexpr uint32_t search_ms = 7000; // 1400mm
 
 // 视觉对准
-constexpr float x_tolerance = 15.0f;   // mm
-constexpr float z_tolerance = 15.0f;   // mm
-constexpr float yaw_tolerance = 0.05f; // rad
+constexpr float x_tolerance = 20.0f;   // mm
+constexpr float z_tolerance = 20.0f;   // mm
+constexpr float yaw_tolerance = 0.10f; // rad
 
 constexpr uint32_t stable_ms = 500;
 constexpr uint32_t lost_timeout_ms = 300;
-constexpr uint32_t release_ms = 2000; // 铲子完全打开后等待落料
+constexpr uint32_t release_ms = 1000; // 铲子完全打开后等待落料
+
+// 闭铲后退离兑换框
+constexpr float retreat_speed = 0.2f;
+constexpr uint32_t retreat_ms = 1000; // 200mm
 
 // 退出
 constexpr float exit_search_speed = 0.15f;
@@ -40,7 +44,7 @@ stage stage_ = stage::idle;
 int8_t search_direction = -1;
 uint32_t start_ms = 0U, stage_start_ms = 0U;
 uint32_t last_valid_ms = 0U, aligned_ms = 0U;
-uint32_t exit_start_ms = 0U;
+uint32_t exit_mode_ms = 0U, exit_start_ms = 0U;
 bool timing_alignment = false;
 bool remote_locked = false;
 
@@ -139,7 +143,7 @@ command update(uint32_t ms)
     const auto data = vision::read_latest();
     // 退出时只接收切换识别模式后到达的新帧，不能复用兑换框缓存。
     const bool valid =
-        vision::valid(data, ms) && (!exiting || ms - data.received_ms < ms - exit_start_ms);
+        vision::valid(data, ms) && (!exiting || ms - data.received_ms < ms - exit_mode_ms);
     switch (stage_)
     {
 
@@ -247,9 +251,27 @@ command update(uint32_t ms)
             if (!exchange::shovel_busy())
             {
                 self_driving::reset();
-                const auto status = vision::send_mode(vision::mode::exit_marker);
+                if (vision::send_mode(vision::mode::exit_marker) != pnxtypes::status::ok)
+                {
+                    enter_stage(stage::fault, ms);
+                    break;
+                }
+                exit_mode_ms = ms;
+                enter_stage(stage::retreat, ms);
+                output.target.vx = -retreat_speed;
+            }
+            break;
+        }
+        case stage::retreat:
+        {
+            if (ms - stage_start_ms < retreat_ms)
+            {
+                output.target.vx = -retreat_speed;
+            }
+            else
+            {
                 exit_start_ms = ms;
-                enter_stage(status == pnxtypes::status::ok ? stage::search_exit : stage::fault, ms);
+                enter_stage(stage::search_exit, ms);
             }
             break;
         }

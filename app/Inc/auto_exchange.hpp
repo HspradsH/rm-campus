@@ -16,6 +16,7 @@ enum class stage
     open,
     release,
     close,
+    retreat,
     search_exit,
     align_exit,
     backward,

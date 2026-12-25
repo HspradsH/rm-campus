@@ -111,7 +111,11 @@ static auto_exchange::command control_command(const remotes::ps2::sample& input,
         }
         return output;
     }
-
+    // 编码器速度独立于视觉更新，丢失目标时也能观察底盘运动。
+    if (current_mode == mode::follow || current_mode == mode::automatic)
+    {
+        self_driving::actual = motor_control::get_velocity();
+    }
     if (current_mode == mode::automatic)
     {
         output = auto_exchange::update(ms);
