@@ -16,7 +16,7 @@ constexpr uint32_t forward_ms = 3500; // 700mm
 
 // 左移到等待位置，首次从入口出发，重试从丢框位置出发。正 vy 向左。
 constexpr float move_left_speed = 0.3f;   // m/s
-constexpr uint32_t move_left_ms = 1850;   // 555mm
+constexpr uint32_t move_left_ms = 2000;   // 600mm
 constexpr float return_left_speed = 0.5f; // m/s
 constexpr uint32_t return_left_ms = 2100; // 1050mm
 
@@ -31,7 +31,7 @@ constexpr float x_tolerance = 40.0f;   // mm
 constexpr float z_tolerance = 20.0f;   // mm
 constexpr float yaw_tolerance = 0.50f; // rad
 
-constexpr uint32_t stable_ms = 400;
+constexpr uint32_t stable_ms = 300;
 constexpr uint32_t lost_timeout_ms = 300;
 constexpr uint32_t release_ms = 1000; // 铲子完全打开后等待落料
 

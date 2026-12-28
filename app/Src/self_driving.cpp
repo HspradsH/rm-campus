@@ -9,7 +9,7 @@ namespace self_driving
 constexpr float desired_z_m = desired_z_mm / 1000.0f;
 constexpr float desired_x_m = 0.0f;
 constexpr float desired_w_rad = 0.0f;
-constexpr float kx = 1.2f, ky = 8.0f, kw = 2.0f, kff = 0.0f;
+constexpr float kx = 1.5f, ky = 8.0f, kw = 2.0f, kff = 0.0f;
 constexpr float max_outx = 0.4f, max_outy = 1.0f, max_outw = 1.0f;
 
 control::pid make_pid(float kp, float ki, float kd, float ref, float max_out)
