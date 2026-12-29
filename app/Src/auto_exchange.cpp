@@ -27,9 +27,9 @@ constexpr float right_step_mm = 3.0f;
 constexpr unsigned right_steps_required = 2;
 
 // 视觉对准
-constexpr float x_tolerance = 40.0f;   // mm
-constexpr float z_tolerance = 20.0f;   // mm
-constexpr float yaw_tolerance = 0.50f; // rad
+constexpr float x_tolerance = 40.0f;      // mm
+constexpr float z_tolerance = 20.0f;      // mm
+constexpr float x_tolerance_exit = 13.0f; // mm
 
 constexpr uint32_t stable_ms = 300;
 constexpr uint32_t lost_timeout_ms = 300;
@@ -41,10 +41,10 @@ constexpr uint32_t retreat_ms = 1000; // 400mm
 
 // 退出
 constexpr float exit_search_speed = 0.15f;
-constexpr uint32_t exit_timeout_ms = 12000; // 搜索和对准共用，丢失重搜不延长
+constexpr uint32_t exit_timeout_ms = 30000; // 搜索和对准共用，丢失重搜不延长
 
-constexpr float backward_speed = 0.15f;
-constexpr uint32_t backward_timeout_ms = 5000; // 750mm
+constexpr float backward_speed = 0.2f;
+constexpr uint32_t backward_timeout_ms = 5000; // 1000mm
 
 constexpr uint32_t exchange_timeout_ms = 60000;
 
@@ -126,8 +126,10 @@ static bool moving_right(const vision::sample& data)
 
 static bool aligned_stable(const vision::sample& data, bool exiting)
 {
-    const bool aligned = std::fabs(data.x) < x_tolerance && std::fabs(data.ry) < yaw_tolerance &&
-                         (exiting || std::fabs(data.z - self_driving::desired_z_mm) < z_tolerance);
+    const bool aligned = exiting
+                             ? std::fabs(data.x - self_driving::x_desired_exit) < x_tolerance_exit
+                             : std::fabs(data.x) < x_tolerance &&
+                                   std::fabs(data.z - self_driving::desired_z_mm) < z_tolerance;
     if (!aligned)
     {
         timing_alignment = false;

@@ -5,6 +5,7 @@
 namespace self_driving
 {
 inline constexpr float desired_z_mm = 157.0f;
+inline constexpr float x_desired_exit = -20.0f; // mm
 extern chassis::velocity actual;
 
 void reset();
