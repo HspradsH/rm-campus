@@ -8,7 +8,6 @@ enum class stage
 {
     idle,
     prepare,
-    closing_initial,
     lift,
     forward,
     move_left,

@@ -10,6 +10,7 @@ enum class motion
     down,
     start_up,
     start_down,
+    start_tunnel,
     cancel
 };
 
@@ -38,6 +39,7 @@ struct config
     position manual_max;
     position auto_min;
     position auto_max;
+    position tunnel;
 
     // 行程较长一侧的速度（µs/s），另一侧按行程比例跟随。
     float manual_speed;

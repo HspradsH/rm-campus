@@ -86,6 +86,7 @@ struct shoulder_pair
 command parse(const remotes::ps2::sample& input, bool exchange_active)
 {
     static bool triangle_held = false;
+    static bool select_held = false;
     static shoulder_pair lift;
     static shoulder_pair shovel;
     const auto& buttons = input.buttons;
@@ -107,6 +108,12 @@ command parse(const remotes::ps2::sample& input, bool exchange_active)
                          result.request == action::cancel;
     result.servo_cmd.lift = lift.read(buttons.l1, buttons.l2, buttons.square, blocked);
     result.servo_cmd.shovel = shovel.read(buttons.r1, buttons.r2, buttons.square, blocked);
+    if (buttons.select && !select_held && !blocked && !buttons.triangle &&
+        !buttons.l1 && !buttons.l2 && !buttons.r1 && !buttons.r2)
+    {
+        result.servo_cmd = {servo::motion::start_tunnel, servo::motion::start_tunnel};
+    }
+    select_held = buttons.select;
     return result;
 }
 } // namespace remote_mapping

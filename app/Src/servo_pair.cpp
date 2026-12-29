@@ -55,7 +55,12 @@ void pair::update(uint32_t ms, motion cmd)
         {
             return;
         }
-        if (cmd == motion::start_up || cmd == motion::start_down)
+        if (cmd == motion::start_tunnel)
+        {
+            target_pos_ = cfg_.tunnel;
+            stage_ = stage::moving;
+        }
+        else if (cmd == motion::start_up || cmd == motion::start_down)
         {
             target_pos_ = cmd == motion::start_up ? cfg_.auto_max : cfg_.auto_min;
             stage_ = stage::moving;

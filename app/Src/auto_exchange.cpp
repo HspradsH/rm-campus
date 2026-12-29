@@ -11,12 +11,12 @@ namespace auto_exchange
 {
 
 // 前进
-constexpr float forward_speed = 0.2f;
-constexpr uint32_t forward_ms = 3500; // 700mm
+constexpr float forward_speed = 0.4f;
+constexpr uint32_t forward_ms = 1875; // 700mm
 
 // 左移到等待位置，首次从入口出发，重试从丢框位置出发。正 vy 向左。
-constexpr float move_left_speed = 0.3f;   // m/s
-constexpr uint32_t move_left_ms = 2000;   // 600mm
+constexpr float move_left_speed = 0.4f;   // m/s
+constexpr uint32_t move_left_ms = 1500;   // 600mm
 constexpr float return_left_speed = 0.5f; // m/s
 constexpr uint32_t return_left_ms = 2100; // 1050mm
 
@@ -185,15 +185,9 @@ command update(uint32_t ms)
         case stage::idle:
             break;
         case stage::prepare:
-            output.servo_cmd.shovel = servo::motion::start_down;
-            enter_stage(stage::closing_initial, ms);
-            break;
-        case stage::closing_initial:
-            if (!exchange::shovel_busy())
-            {
-                output.servo_cmd.lift = servo::motion::start_up;
-                enter_stage(stage::lift, ms);
-            }
+            // 操作手在触发兑换前闭铲，抬臂时保持铲子当前位置。
+            output.servo_cmd.lift = servo::motion::start_up;
+            enter_stage(stage::lift, ms);
             break;
         case stage::lift:
         {
